@@ -59,7 +59,8 @@ type TmuxSession struct {
 }
 
 // TmuxBasePrefix is the shared prefix on every claude-squad tmux session.
-// The full prefix used at runtime is "<TmuxBasePrefix><repo-id>_" so sessions
+// The full prefix used at runtime is "<TmuxBasePrefix><repo-id>_" (passed
+// through tmuxSafeName, so it can differ from config.GetRepoID) so sessions
 // from different repos never collide in tmux's flat session namespace.
 const TmuxBasePrefix = "claudesquad_"
 
@@ -71,7 +72,7 @@ var whiteSpaceRegex = regexp.MustCompile(`\s+`)
 // terminal underline everything drawn after it.
 var osc8Regex = regexp.MustCompile(`\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)`)
 
-// tmuxPrefix returns "claudesquad_<repo-id>_" for the current repo, or
+// tmuxPrefix returns tmuxSafeName("claudesquad_<repo-id>_") for the current repo, or
 // TmuxBasePrefix as a fallback when not inside a git repo (mainly for tests
 // running outside the source tree).
 func tmuxPrefix() string {
@@ -82,18 +83,26 @@ func tmuxPrefix() string {
 	return tmuxPrefixForRepo(repoRoot)
 }
 
-// tmuxPrefixForRepo builds the per-repo prefix. tmux reads "." in a -t target
-// as the window/pane separator, so a repo directory like ".remote-workstation"
-// would make has-session/kill-session miss the session; replace it with "_"
-// the same way toClaudeSquadTmuxName does for the instance title.
+// tmuxPrefixForRepo builds the per-repo prefix for repoRoot.
 func tmuxPrefixForRepo(repoRoot string) string {
-	return strings.ReplaceAll(fmt.Sprintf("%s%s_", TmuxBasePrefix, config.GetRepoID(repoRoot)), ".", "_")
+	return tmuxSafeName(fmt.Sprintf("%s%s_", TmuxBasePrefix, config.GetRepoID(repoRoot)))
+}
+
+// tmuxTargetSeparators replaces the characters tmux parses as separators in a
+// -t target ("session:window.pane"). A session name containing them is stored
+// as-is, but has-session/kill-session/capture-pane can never address it, so
+// instance start times out and the session is left behind. Both halves of the
+// name (repo directory such as ".remote-workstation", instance title such as
+// "fix:login") go through this.
+var tmuxTargetSeparators = strings.NewReplacer(".", "_", ":", "_")
+
+func tmuxSafeName(s string) string {
+	return tmuxTargetSeparators.Replace(s)
 }
 
 func toClaudeSquadTmuxName(str string) string {
 	str = whiteSpaceRegex.ReplaceAllString(str, "")
-	str = strings.ReplaceAll(str, ".", "_") // tmux replaces all . with _
-	return tmuxPrefix() + str
+	return tmuxPrefix() + tmuxSafeName(str)
 }
 
 // NewTmuxSession creates a new TmuxSession with the given name and program.

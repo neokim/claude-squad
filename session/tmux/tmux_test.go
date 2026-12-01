@@ -51,6 +51,23 @@ func TestSanitizeName(t *testing.T) {
 	require.Equal(t, prefix+"asdf__asdf", session.sanitizedName)
 }
 
+func TestTmuxPrefixReplacesTargetSeparators(t *testing.T) {
+	prefix := tmuxPrefixForRepo("/Users/x/.remote-workstation")
+	require.True(t, strings.HasPrefix(prefix, TmuxBasePrefix+"_remote-workstation_"))
+
+	prefix = tmuxPrefixForRepo("/Users/x/proj:v2.1")
+	require.True(t, strings.HasPrefix(prefix, TmuxBasePrefix+"proj_v2_1_"))
+	require.NotContains(t, prefix, ".")
+	require.NotContains(t, prefix, ":")
+}
+
+func TestSessionNameHasNoTargetSeparators(t *testing.T) {
+	session := NewTmuxSession("fix:login v1.2", "program")
+	require.Equal(t, tmuxPrefix()+"fix_loginv1_2", session.sanitizedName)
+	require.NotContains(t, session.sanitizedName, ".")
+	require.NotContains(t, session.sanitizedName, ":")
+}
+
 func TestStartTmuxSession(t *testing.T) {
 	ptyFactory := NewMockPtyFactory(t)
 

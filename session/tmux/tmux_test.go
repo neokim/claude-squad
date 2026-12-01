@@ -51,6 +51,12 @@ func TestSanitizeName(t *testing.T) {
 	require.Equal(t, prefix+"asdf__asdf", session.sanitizedName)
 }
 
+func TestTmuxPrefixForDottedRepo(t *testing.T) {
+	prefix := tmuxPrefixForRepo("/Users/x/.remote-workstation")
+	require.NotContains(t, prefix, ".")
+	require.True(t, strings.HasPrefix(prefix, TmuxBasePrefix+"_remote-workstation_"))
+}
+
 func TestStartTmuxSession(t *testing.T) {
 	ptyFactory := NewMockPtyFactory(t)
 

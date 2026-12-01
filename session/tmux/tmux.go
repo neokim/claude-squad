@@ -79,7 +79,15 @@ func tmuxPrefix() string {
 	if err != nil {
 		return TmuxBasePrefix
 	}
-	return fmt.Sprintf("%s%s_", TmuxBasePrefix, config.GetRepoID(repoRoot))
+	return tmuxPrefixForRepo(repoRoot)
+}
+
+// tmuxPrefixForRepo builds the per-repo prefix. tmux reads "." in a -t target
+// as the window/pane separator, so a repo directory like ".remote-workstation"
+// would make has-session/kill-session miss the session; replace it with "_"
+// the same way toClaudeSquadTmuxName does for the instance title.
+func tmuxPrefixForRepo(repoRoot string) string {
+	return strings.ReplaceAll(fmt.Sprintf("%s%s_", TmuxBasePrefix, config.GetRepoID(repoRoot)), ".", "_")
 }
 
 func toClaudeSquadTmuxName(str string) string {
